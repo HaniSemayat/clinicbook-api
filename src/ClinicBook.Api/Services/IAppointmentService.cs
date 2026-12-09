@@ -11,4 +11,6 @@ public interface IAppointmentService
     AppointmentResponseDto? GetById(int id);
 
     bool UpdateStatus(int id, string status);
+
+    bool Cancel(int id);
 }
