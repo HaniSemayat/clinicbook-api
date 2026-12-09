@@ -1,4 +1,5 @@
-﻿using ClinicBook.Api.Services;
+﻿using ClinicBook.Api.DTOs.Common;
+using ClinicBook.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
@@ -24,13 +25,22 @@ public class DoctorsController : ControllerBase
         [FromQuery] int pageSize = 10,
         [FromQuery] string? specialization = null)
     {
+        var allowedParameters = new HashSet<string>(
+            ["page", "pageSize", "specialization"],
+            StringComparer.OrdinalIgnoreCase);
+
+        var unknownParameter = Request.Query.Keys
+            .FirstOrDefault(key => !allowedParameters.Contains(key));
+
+        if (unknownParameter is not null)
+            return BadRequest(ApiErrorResponse.Create(
+                "UNKNOWN_PARAMETER",
+                $"Unknown query parameter: {unknownParameter}."));
+
         if (page < 1 || pageSize < 1 || pageSize > 50)
-        {
-            return BadRequest(new
-            {
-                Message = "Page must be at least 1 and pageSize must be between 1 and 50."
-            });
-        }
+            return BadRequest(ApiErrorResponse.Create(
+                "VALIDATION_ERROR",
+                "Page must be at least 1 and pageSize must be between 1 and 50."));
 
         var result = _doctorService.GetAll(page, pageSize, specialization);
 
@@ -48,15 +58,15 @@ public class DoctorsController : ControllerBase
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
+        if (Request.Query.Count > 0)
+            return BadRequest(ApiErrorResponse.Create(
+                "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
+
         var doctor = _doctorService.GetById(id);
 
         if (doctor is null)
-        {
-            return NotFound(new
-            {
-                Message = $"Doctor with ID {id} was not found."
-            });
-        }
+            return NotFound(ApiErrorResponse.Create(
+                "DOCTOR_NOT_FOUND", $"Doctor with ID {id} was not found."));
 
         return Ok(doctor);
     }
@@ -64,15 +74,15 @@ public class DoctorsController : ControllerBase
     [HttpGet("{id:int}/slots")]
     public IActionResult GetAvailableSlots(int id)
     {
+        if (Request.Query.Count > 0)
+            return BadRequest(ApiErrorResponse.Create(
+                "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
+
         var doctor = _doctorService.GetById(id);
 
         if (doctor is null)
-        {
-            return NotFound(new
-            {
-                Message = $"Doctor with ID {id} was not found."
-            });
-        }
+            return NotFound(ApiErrorResponse.Create(
+                "DOCTOR_NOT_FOUND", $"Doctor with ID {id} was not found."));
 
         var slots = _slotService.GetAvailableSlots(id);
 
@@ -80,7 +90,7 @@ public class DoctorsController : ControllerBase
         {
             DoctorId = id,
             DoctorName = doctor.FullName,
-            TotalAvailableSlots = slots.Count,
+            TotalAvailableSlots = slots.Count(s => s.IsAvailable),
             Data = slots
         });
     }
