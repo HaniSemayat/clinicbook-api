@@ -4,3 +4,27 @@ GET {{ClinicBook.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+### Get all doctors
+GET http://localhost:5137/api/v1/doctors
+
+### Get doctors with pagination
+GET http://localhost:5137/api/v1/doctors?page=1&pageSize=2
+
+### Filter doctors by specialty
+GET http://localhost:5137/api/v1/doctors?specialization=Cardiology
+
+### Get doctor by ID
+GET http://localhost:5137/api/v1/doctors/2
+
+### Get available slots for doctor 1
+GET http://localhost:5137/api/v1/doctors/1/slots
+
+### Get available slots for doctor 2
+GET http://localhost:5137/api/v1/doctors/2/slots
+
+### Get slots for nonexistent doctor
+GET http://localhost:5137/api/v1/doctors/999/slots
+
+### Health check
+GET http://localhost:5137/api/v1/health
