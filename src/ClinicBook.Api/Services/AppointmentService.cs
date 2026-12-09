@@ -81,10 +81,10 @@ public class AppointmentService : IAppointmentService
 
     public bool UpdateStatus(int id, string status)
     {
-        var allowedStatuses = new[] { "Confirmed", "Cancelled", "Completed" };
+        var allowedStatuses = new[] { "Confirmed", "Completed" };
 
         if (!allowedStatuses.Contains(status, StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException("Status must be Confirmed, Cancelled, or Completed.");
+            throw new ArgumentException("Status must be Confirmed or Completed. Use the cancellation endpoint to cancel an appointment.");
 
         return _store.UpdateStatus(id, allowedStatuses.First(
             s => s.Equals(status, StringComparison.OrdinalIgnoreCase)));
@@ -127,3 +127,4 @@ public class AppointmentService : IAppointmentService
         };
     }
 }
+
