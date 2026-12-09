@@ -1,3 +1,4 @@
+﻿using ClinicBook.Api.Configuration;
 using ClinicBook.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +9,10 @@ builder.Services.AddSwaggerGen();
 
 // Register application services.
 builder.Services.AddSingleton<IDoctorService, DoctorService>();
+
+// Load clinic settings from appsettings.json.
+builder.Services.Configure<ClinicSettings>(
+    builder.Configuration.GetSection("ClinicSettings"));
 
 var app = builder.Build();
 
