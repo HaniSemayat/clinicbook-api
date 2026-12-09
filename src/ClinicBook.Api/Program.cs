@@ -1,10 +1,35 @@
-﻿using ClinicBook.Api.Configuration;
+﻿using System.Text.Json.Serialization;
+using ClinicBook.Api.Configuration;
 using ClinicBook.Api.Data;
+using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var message = context.ModelState.Values
+                .SelectMany(value => value.Errors)
+                .Select(error => error.ErrorMessage)
+                .FirstOrDefault();
+
+            return new BadRequestObjectResult(
+                ApiErrorResponse.Create(
+                    "VALIDATION_ERROR",
+                    message ?? "The request is invalid."));
+        };
+    })
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.UnmappedMemberHandling =
+            JsonUnmappedMemberHandling.Disallow;
+    });
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
