@@ -7,10 +7,9 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Register application services.
 builder.Services.AddSingleton<IDoctorService, DoctorService>();
+builder.Services.AddSingleton<IAppointmentSlotService, AppointmentSlotService>();
 
-// Load clinic settings from appsettings.json.
 builder.Services.Configure<ClinicSettings>(
     builder.Configuration.GetSection("ClinicSettings"));
 
@@ -23,9 +22,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
 app.UseAuthorization();
-
 app.MapControllers();
 
 app.Run();
