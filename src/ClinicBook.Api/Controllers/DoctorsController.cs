@@ -12,7 +12,7 @@ public class DoctorsController : ControllerBase
         new Doctor
         {
             Id = 1,
-            FullName = "Dr. Hana Tesfaye",
+            FullName = "Dr. Hayat Tesfaye",
             Specialization = "General",
             ConsultationFee = 300m,
             Address = "Bole, Addis Ababa"
@@ -97,3 +97,4 @@ public class DoctorsController : ControllerBase
         return Ok(doctor);
     }
 }
+
