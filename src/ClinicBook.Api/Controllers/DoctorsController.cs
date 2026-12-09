@@ -8,10 +8,14 @@ namespace ClinicBook.Api.Controllers;
 public class DoctorsController : ControllerBase
 {
     private readonly IDoctorService _doctorService;
+    private readonly IAppointmentSlotService _slotService;
 
-    public DoctorsController(IDoctorService doctorService)
+    public DoctorsController(
+        IDoctorService doctorService,
+        IAppointmentSlotService slotService)
     {
         _doctorService = doctorService;
+        _slotService = slotService;
     }
 
     [HttpGet]
@@ -28,10 +32,7 @@ public class DoctorsController : ControllerBase
             });
         }
 
-        var result = _doctorService.GetAll(
-            page,
-            pageSize,
-            specialization);
+        var result = _doctorService.GetAll(page, pageSize, specialization);
 
         return Ok(new
         {
@@ -58,5 +59,29 @@ public class DoctorsController : ControllerBase
         }
 
         return Ok(doctor);
+    }
+
+    [HttpGet("{id:int}/slots")]
+    public IActionResult GetAvailableSlots(int id)
+    {
+        var doctor = _doctorService.GetById(id);
+
+        if (doctor is null)
+        {
+            return NotFound(new
+            {
+                Message = $"Doctor with ID {id} was not found."
+            });
+        }
+
+        var slots = _slotService.GetAvailableSlots(id);
+
+        return Ok(new
+        {
+            DoctorId = id,
+            DoctorName = doctor.FullName,
+            TotalAvailableSlots = slots.Count,
+            Data = slots
+        });
     }
 }
