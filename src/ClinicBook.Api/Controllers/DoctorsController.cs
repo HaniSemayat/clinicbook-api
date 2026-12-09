@@ -1,4 +1,4 @@
-using ClinicBook.Api.Services;
+﻿using ClinicBook.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
@@ -17,7 +17,8 @@ public class DoctorsController : ControllerBase
     [HttpGet]
     public IActionResult GetAll(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10)
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? specialization = null)
     {
         if (page < 1 || pageSize < 1 || pageSize > 50)
         {
@@ -27,7 +28,10 @@ public class DoctorsController : ControllerBase
             });
         }
 
-        var result = _doctorService.GetAll(page, pageSize);
+        var result = _doctorService.GetAll(
+            page,
+            pageSize,
+            specialization);
 
         return Ok(new
         {
