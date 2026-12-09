@@ -1,4 +1,5 @@
 ﻿using ClinicBook.Api.Configuration;
+using ClinicBook.Api.Data;
 using ClinicBook.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,8 +8,11 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.AddSingleton<InMemoryAppointmentStore>();
+
 builder.Services.AddSingleton<IDoctorService, DoctorService>();
 builder.Services.AddSingleton<IAppointmentSlotService, AppointmentSlotService>();
+builder.Services.AddSingleton<IAppointmentService, AppointmentService>();
 
 builder.Services.Configure<ClinicSettings>(
     builder.Configuration.GetSection("ClinicSettings"));
