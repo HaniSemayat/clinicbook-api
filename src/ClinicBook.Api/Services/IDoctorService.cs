@@ -1,10 +1,13 @@
-using ClinicBook.Api.Models;
+﻿using ClinicBook.Api.DTOs.Doctors;
 
 namespace ClinicBook.Api.Services;
 
 public interface IDoctorService
 {
-    (IReadOnlyList<Doctor> Doctors, int TotalCount) GetAll(int page, int pageSize);
+    (IReadOnlyList<DoctorResponseDto> Doctors, int TotalCount) GetAll(
+        int page,
+        int pageSize,
+        string? specialization = null);
 
-    Doctor? GetById(int id);
+    DoctorResponseDto? GetById(int id);
 }
