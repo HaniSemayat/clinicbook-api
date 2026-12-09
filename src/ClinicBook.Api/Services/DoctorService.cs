@@ -1,3 +1,5 @@
+﻿using ClinicBook.Api.DTOs.Doctors;
+using ClinicBook.Api.Mapping;
 using ClinicBook.Api.Models;
 
 namespace ClinicBook.Api.Services;
@@ -48,22 +50,40 @@ public class DoctorService : IDoctorService
         }
     ];
 
-    public (IReadOnlyList<Doctor> Doctors, int TotalCount) GetAll(
+    public (IReadOnlyList<DoctorResponseDto> Doctors, int TotalCount) GetAll(
         int page,
-        int pageSize)
+        int pageSize,
+        string? specialization = null)
     {
-        var totalCount = Doctors.Count;
+        IEnumerable<Doctor> query = Doctors.Where(d => d.IsActive);
 
-        var pagedDoctors = Doctors
+        if (!string.IsNullOrWhiteSpace(specialization))
+        {
+            query = query.Where(d =>
+                d.Specialization.Equals(
+                    specialization.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
+        }
+
+        var filteredDoctors = query.ToList();
+        var totalCount = filteredDoctors.Count;
+
+        var pagedDoctors = filteredDoctors
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .Select(DoctorMapper.ToResponseDto)
             .ToList();
 
         return (pagedDoctors, totalCount);
     }
 
-    public Doctor? GetById(int id)
+    public DoctorResponseDto? GetById(int id)
     {
-        return Doctors.FirstOrDefault(d => d.Id == id);
+        var doctor = Doctors.FirstOrDefault(
+            d => d.Id == id && d.IsActive);
+
+        return doctor is null
+            ? null
+            : DoctorMapper.ToResponseDto(doctor);
     }
 }
