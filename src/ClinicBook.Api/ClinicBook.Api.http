@@ -28,3 +28,40 @@ GET http://localhost:5137/api/v1/doctors/999/slots
 
 ### Health check
 GET http://localhost:5137/api/v1/health
+
+### Book an appointment
+POST http://localhost:5137/api/v1/appointments
+Content-Type: application/json
+
+{
+  "doctorId": 1,
+  "patientId": 1,
+  "slotId": 1
+}
+
+### Try booking the same slot again (expect 409)
+POST http://localhost:5137/api/v1/appointments
+Content-Type: application/json
+
+{
+  "doctorId": 1,
+  "patientId": 2,
+  "slotId": 1
+}
+
+### Get appointment 1
+GET http://localhost:5137/api/v1/appointments/1
+
+### Get appointments for patient 1
+GET http://localhost:5137/api/v1/appointments/patient/1
+
+### Update appointment 1 status
+PATCH http://localhost:5137/api/v1/appointments/1/status
+Content-Type: application/json
+
+{
+  "status": "Cancelled"
+}
+
+### Get doctor 1 slots after booking
+GET http://localhost:5137/api/v1/doctors/1/slots
