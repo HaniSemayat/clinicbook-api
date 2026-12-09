@@ -1,4 +1,4 @@
-﻿using ClinicBook.Api.Models;
+using ClinicBook.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
@@ -7,49 +7,12 @@ namespace ClinicBook.Api.Controllers;
 [Route("api/v1/[controller]")]
 public class DoctorsController : ControllerBase
 {
-    private static readonly List<Doctor> Doctors =
-    [
-        new Doctor
-        {
-            Id = 1,
-            FullName = "Dr. Hayat Tesfaye",
-            Specialization = "General",
-            ConsultationFee = 300m,
-            Address = "Bole, Addis Ababa"
-        },
-        new Doctor
-        {
-            Id = 2,
-            FullName = "Dr. Samuel Bekele",
-            Specialization = "Pediatrics",
-            ConsultationFee = 400m,
-            Address = "Kazanchis, Addis Ababa"
-        },
-        new Doctor
-        {
-            Id = 3,
-            FullName = "Dr. Meron Alemu",
-            Specialization = "Gynecology",
-            ConsultationFee = 500m,
-            Address = "Piassa, Addis Ababa"
-        },
-        new Doctor
-        {
-            Id = 4,
-            FullName = "Dr. Dawit Girma",
-            Specialization = "Dermatology",
-            ConsultationFee = 450m,
-            Address = "Megenagna, Addis Ababa"
-        },
-        new Doctor
-        {
-            Id = 5,
-            FullName = "Dr. Selamawit Kebede",
-            Specialization = "Cardiology",
-            ConsultationFee = 600m,
-            Address = "CMC, Addis Ababa"
-        }
-    ];
+    private readonly IDoctorService _doctorService;
+
+    public DoctorsController(IDoctorService doctorService)
+    {
+        _doctorService = doctorService;
+    }
 
     [HttpGet]
     public IActionResult GetAll(
@@ -64,27 +27,23 @@ public class DoctorsController : ControllerBase
             });
         }
 
-        var totalCount = Doctors.Count;
-
-        var pagedDoctors = Doctors
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+        var result = _doctorService.GetAll(page, pageSize);
 
         return Ok(new
         {
             Page = page,
             PageSize = pageSize,
-            TotalCount = totalCount,
-            TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize),
-            Data = pagedDoctors
+            TotalCount = result.TotalCount,
+            TotalPages = (int)Math.Ceiling(
+                result.TotalCount / (double)pageSize),
+            Data = result.Doctors
         });
     }
 
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
-        var doctor = Doctors.FirstOrDefault(d => d.Id == id);
+        var doctor = _doctorService.GetById(id);
 
         if (doctor is null)
         {
@@ -97,4 +56,3 @@ public class DoctorsController : ControllerBase
         return Ok(doctor);
     }
 }
-
