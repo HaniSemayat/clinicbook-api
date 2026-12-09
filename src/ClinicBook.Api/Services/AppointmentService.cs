@@ -23,8 +23,14 @@ public class AppointmentService : IAppointmentService
 
     public AppointmentResponseDto Create(CreateAppointmentRequestDto request)
     {
+        if (request.DoctorId < 1)
+            throw new ArgumentException("A valid doctor ID is required.");
+
         if (request.PatientId < 1)
             throw new ArgumentException("A valid patient ID is required.");
+
+        if (request.SlotId < 1)
+            throw new ArgumentException("A valid slot ID is required.");
 
         var doctor = _doctorService.GetById(request.DoctorId);
 
@@ -40,6 +46,9 @@ public class AppointmentService : IAppointmentService
 
         if (!slot.IsAvailable)
             throw new SlotUnavailableException("This appointment slot has already been booked.");
+
+        if (slot.StartTime <= DateTime.Now)
+            throw new ArgumentException("Cannot book an appointment in the past.");
 
         var appointment = new Appointment
         {
@@ -79,6 +88,30 @@ public class AppointmentService : IAppointmentService
 
         return _store.UpdateStatus(id, allowedStatuses.First(
             s => s.Equals(status, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public bool Cancel(int id)
+    {
+        var appointment = _store.GetById(id);
+
+        if (appointment is null)
+            return false;
+
+        if (appointment.Status == "Cancelled")
+            return true;
+
+        if (appointment.Status == "Completed")
+            throw new InvalidOperationException("A completed appointment cannot be cancelled.");
+
+        var timeUntilAppointment = appointment.StartTime - DateTime.Now;
+
+        if (timeUntilAppointment < TimeSpan.FromHours(2))
+        {
+            throw new CancellationWindowClosedException(
+                "Appointments must be cancelled at least two hours before their start time.");
+        }
+
+        return _store.UpdateStatus(id, "Cancelled");
     }
 
     private static AppointmentResponseDto ToResponse(Appointment appointment)
