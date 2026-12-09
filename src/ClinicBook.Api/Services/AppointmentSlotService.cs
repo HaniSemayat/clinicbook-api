@@ -1,9 +1,17 @@
-﻿using ClinicBook.Api.DTOs.AppointmentSlots;
+﻿using ClinicBook.Api.Data;
+using ClinicBook.Api.DTOs.AppointmentSlots;
 
 namespace ClinicBook.Api.Services;
 
 public class AppointmentSlotService : IAppointmentSlotService
 {
+    private readonly InMemoryAppointmentStore _store;
+
+    public AppointmentSlotService(InMemoryAppointmentStore store)
+    {
+        _store = store;
+    }
+
     public IReadOnlyList<AppointmentSlotResponseDto> GetAvailableSlots(int doctorId)
     {
         var slots = new List<AppointmentSlotResponseDto>();
@@ -29,7 +37,7 @@ public class AppointmentSlotService : IAppointmentSlotService
                     DoctorId = doctorId,
                     StartTime = start,
                     EndTime = start.AddMinutes(30),
-                    IsAvailable = true
+                    IsAvailable = !_store.IsBooked(doctorId, start)
                 });
             }
         }
