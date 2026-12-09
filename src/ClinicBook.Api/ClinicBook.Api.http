@@ -65,3 +65,26 @@ Content-Type: application/json
 
 ### Get doctor 1 slots after booking
 GET http://localhost:5137/api/v1/doctors/1/slots
+
+### Cancel appointment 1
+DELETE http://localhost:5137/api/v1/appointments/1
+
+### Try to get appointment 1 after cancellation
+GET http://localhost:5137/api/v1/appointments/1
+
+### Unknown doctor query parameter (expect 400)
+GET http://localhost:5137/api/v1/doctors?unknown=value
+
+### Unknown appointment query parameter (expect 400)
+GET http://localhost:5137/api/v1/appointments/1?unknown=value
+
+### Invalid JSON property (expect 400)
+POST http://localhost:5137/api/v1/appointments
+Content-Type: application/json
+
+{
+  "doctorId": 1,
+  "patientId": 1,
+  "slotId": 1,
+  "unknownField": "not allowed"
+}
