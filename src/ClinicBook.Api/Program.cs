@@ -2,6 +2,7 @@
 using ClinicBook.Api.Configuration;
 using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.Common;
+using ClinicBook.Api.Middleware;
 using ClinicBook.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -64,8 +65,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseCors("FrontendPolicy");
 app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
