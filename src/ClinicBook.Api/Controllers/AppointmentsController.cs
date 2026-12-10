@@ -1,4 +1,4 @@
-﻿using ClinicBook.Api.Common;
+using ClinicBook.Api.Common;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
@@ -24,27 +24,30 @@ public class AppointmentsController : ControllerBase
             return BadRequest(ApiErrorResponse.Create(
                 "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
 
-        try
-        {
-            var appointment = _appointmentService.Create(request);
+        var result = _appointmentService.Create(request);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = appointment.Id },
-                appointment);
-        }
-        catch (SlotUnavailableException ex)
+        if (!result.IsSuccess)
         {
-            return Conflict(ApiErrorResponse.Create("SLOT_TAKEN", ex.Message));
+            var error = ApiErrorResponse.Create(
+                result.ErrorCode ?? "BOOKING_FAILED",
+                result.ErrorMessage ?? "The appointment could not be created.");
+
+            return result.ErrorCode switch
+            {
+                "SLOT_TAKEN" => Conflict(error),
+
+                "DOCTOR_NOT_FOUND" or "SLOT_NOT_FOUND" => NotFound(error),
+
+                _ => BadRequest(error)
+            };
         }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(ApiErrorResponse.Create("RESOURCE_NOT_FOUND", ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ApiErrorResponse.Create("VALIDATION_ERROR", ex.Message));
-        }
+
+        var appointment = result.Value!;
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = appointment.Id },
+            appointment);
     }
 
     [HttpGet("{id:int}")]
