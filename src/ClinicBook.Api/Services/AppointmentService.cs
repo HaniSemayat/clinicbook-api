@@ -1,4 +1,4 @@
-﻿using ClinicBook.Api.Common;
+using ClinicBook.Api.Common;
 using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.Models;
@@ -21,34 +21,41 @@ public class AppointmentService : IAppointmentService
         _doctorService = doctorService;
     }
 
-    public AppointmentResponseDto Create(CreateAppointmentRequestDto request)
+    public Result<AppointmentResponseDto> Create(CreateAppointmentRequestDto request)
     {
         if (request.DoctorId < 1)
-            throw new ArgumentException("A valid doctor ID is required.");
+            return Result<AppointmentResponseDto>.Failure(
+                "VALIDATION_ERROR", "A valid doctor ID is required.");
 
         if (request.PatientId < 1)
-            throw new ArgumentException("A valid patient ID is required.");
+            return Result<AppointmentResponseDto>.Failure(
+                "VALIDATION_ERROR", "A valid patient ID is required.");
 
         if (request.SlotId < 1)
-            throw new ArgumentException("A valid slot ID is required.");
+            return Result<AppointmentResponseDto>.Failure(
+                "VALIDATION_ERROR", "A valid slot ID is required.");
 
         var doctor = _doctorService.GetById(request.DoctorId);
 
         if (doctor is null)
-            throw new KeyNotFoundException("Doctor was not found.");
+            return Result<AppointmentResponseDto>.Failure(
+                "DOCTOR_NOT_FOUND", "Doctor was not found.");
 
         var slot = _slotService
             .GetAvailableSlots(request.DoctorId)
             .FirstOrDefault(s => s.Id == request.SlotId);
 
         if (slot is null)
-            throw new KeyNotFoundException("Appointment slot was not found.");
+            return Result<AppointmentResponseDto>.Failure(
+                "SLOT_NOT_FOUND", "Appointment slot was not found.");
 
         if (!slot.IsAvailable)
-            throw new SlotUnavailableException("This appointment slot has already been booked.");
+            return Result<AppointmentResponseDto>.Failure(
+                "SLOT_TAKEN", "This appointment slot has already been booked.");
 
         if (slot.StartTime <= DateTime.Now)
-            throw new ArgumentException("Cannot book an appointment in the past.");
+            return Result<AppointmentResponseDto>.Failure(
+                "VALIDATION_ERROR", "Cannot book an appointment in the past.");
 
         var appointment = new Appointment
         {
@@ -60,9 +67,10 @@ public class AppointmentService : IAppointmentService
         };
 
         if (!_store.TryCreate(appointment, out var created) || created is null)
-            throw new SlotUnavailableException("This appointment slot has already been booked.");
+            return Result<AppointmentResponseDto>.Failure(
+                "SLOT_TAKEN", "This appointment slot has already been booked.");
 
-        return ToResponse(created);
+        return Result<AppointmentResponseDto>.Success(ToResponse(created));
     }
 
     public IReadOnlyList<AppointmentResponseDto> GetByPatient(int patientId)
@@ -84,7 +92,8 @@ public class AppointmentService : IAppointmentService
         var allowedStatuses = new[] { "Confirmed", "Completed" };
 
         if (!allowedStatuses.Contains(status, StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException("Status must be Confirmed or Completed. Use the cancellation endpoint to cancel an appointment.");
+            throw new ArgumentException(
+                "Status must be Confirmed or Completed. Use the cancellation endpoint to cancel an appointment.");
 
         return _store.UpdateStatus(id, allowedStatuses.First(
             s => s.Equals(status, StringComparison.OrdinalIgnoreCase)));
@@ -101,7 +110,8 @@ public class AppointmentService : IAppointmentService
             return true;
 
         if (appointment.Status == "Completed")
-            throw new InvalidOperationException("A completed appointment cannot be cancelled.");
+            throw new InvalidOperationException(
+                "A completed appointment cannot be cancelled.");
 
         var timeUntilAppointment = appointment.StartTime - DateTime.Now;
 
@@ -127,4 +137,3 @@ public class AppointmentService : IAppointmentService
         };
     }
 }
-
