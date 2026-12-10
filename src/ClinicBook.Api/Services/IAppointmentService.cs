@@ -1,10 +1,11 @@
-﻿using ClinicBook.Api.DTOs.Appointments;
+using ClinicBook.Api.Common;
+using ClinicBook.Api.DTOs.Appointments;
 
 namespace ClinicBook.Api.Services;
 
 public interface IAppointmentService
 {
-    AppointmentResponseDto Create(CreateAppointmentRequestDto request);
+    Result<AppointmentResponseDto> Create(CreateAppointmentRequestDto request);
 
     IReadOnlyList<AppointmentResponseDto> GetByPatient(int patientId);
 
