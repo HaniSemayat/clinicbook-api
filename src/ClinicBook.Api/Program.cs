@@ -68,6 +68,7 @@ app.UseMiddleware<RequestIdMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<SlowRequestMiddleware>();
 app.UseMiddleware<AdminApiKeyMiddleware>();
+app.UseMiddleware<AuditLogMiddleware>();
 
 app.UseHttpsRedirection();
 app.UseCors("FrontendPolicy");
@@ -75,6 +76,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
 
 
