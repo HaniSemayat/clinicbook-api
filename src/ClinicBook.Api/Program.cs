@@ -32,7 +32,27 @@ builder.Services
     });
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "ClinicBook API",
+        Version = "v1",
+        Description = "A clinic appointment booking and management API built with ASP.NET Core 8. It provides doctor discovery, available appointment slots, appointment booking, status management, and cancellation.",
+        Contact = new Microsoft.OpenApi.Models.OpenApiContact
+        {
+            Name = "ClinicBook API Project"
+        }
+    });
+
+    var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+
+    if (File.Exists(xmlPath))
+    {
+        options.IncludeXmlComments(xmlPath);
+    }
+});
 
 builder.Services.AddSingleton<InMemoryAppointmentStore>();
 
@@ -76,6 +96,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
 
 
