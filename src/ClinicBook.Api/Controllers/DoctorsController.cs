@@ -4,8 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
 
+/// <summary>
+/// Provides endpoints for discovering doctors and their appointment availability.
+/// </summary>
 [ApiController]
 [Route("api/v1/[controller]")]
+[Tags("Doctors")]
 public class DoctorsController : ControllerBase
 {
     private readonly IDoctorService _doctorService;
@@ -19,7 +23,17 @@ public class DoctorsController : ControllerBase
         _slotService = slotService;
     }
 
+    /// <summary>
+    /// Retrieves a paginated list of active doctors.
+    /// </summary>
+    /// <param name="page">Page number, starting from 1.</param>
+    /// <param name="pageSize">Number of doctors per page (1–50).</param>
+    /// <param name="specialization">Optional specialty filter.</param>
+    /// <response code="200">Returns the requested doctors.</response>
+    /// <response code="400">Invalid pagination or unknown query parameter.</response>
     [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public IActionResult GetAll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
@@ -55,7 +69,15 @@ public class DoctorsController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Retrieves a doctor by their unique ID.
+    /// </summary>
+    /// <param name="id">The doctor's ID.</param>
+    /// <response code="200">Returns the doctor.</response>
+    /// <response code="404">Doctor was not found.</response>
     [HttpGet("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult GetById(int id)
     {
         if (Request.Query.Count > 0)
@@ -71,7 +93,15 @@ public class DoctorsController : ControllerBase
         return Ok(doctor);
     }
 
+    /// <summary>
+    /// Retrieves available appointment slots for a doctor.
+    /// </summary>
+    /// <param name="id">The doctor's ID.</param>
+    /// <response code="200">Returns the doctor's available slots.</response>
+    /// <response code="404">Doctor was not found.</response>
     [HttpGet("{id:int}/slots")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult GetAvailableSlots(int id)
     {
         if (Request.Query.Count > 0)
