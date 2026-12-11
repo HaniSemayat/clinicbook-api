@@ -1,0 +1,192 @@
+﻿{
+    "info":  {
+                 "name":  "ClinicBook API",
+                 "description":  "Postman collection for testing the ClinicBook ASP.NET Core Web API.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "name":  "Health",
+                     "item":  [
+                                  {
+                                      "name":  "Check API Health",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/health"
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "Doctors",
+                     "item":  [
+                                  {
+                                      "name":  "Get All Doctors",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/doctors?page=1\u0026pageSize=10"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Filter Doctors by Specialty",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/doctors?page=1\u0026pageSize=10\u0026specialization=General"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Get Doctor by ID",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/doctors/{{doctorId}}"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Get Doctor Available Slots",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/doctors/{{doctorId}}/slots"
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "Appointments",
+                     "item":  [
+                                  {
+                                      "name":  "Create Appointment",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"doctorId\": 1,\n  \"patientId\": 1,\n  \"slotId\": 1\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  "{{baseUrl}}/api/v1/appointments"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Get Appointment by ID",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/appointments/{{appointmentId}}"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Get Patient Appointments",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/appointments/patient/{{patientId}}"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Update Appointment Status",
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"status\": \"Completed\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  "{{baseUrl}}/api/v1/appointments/{{appointmentId}}/status"
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Cancel Appointment",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/appointments/{{appointmentId}}"
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "Administration",
+                     "item":  [
+                                  {
+                                      "name":  "Check Admin Access",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "X-Admin-Key",
+                                                                         "value":  "{{adminApiKey}}"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/v1/admin/status"
+                                                  }
+                                  }
+                              ]
+                 }
+             ],
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:5137"
+                     },
+                     {
+                         "key":  "doctorId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "patientId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "slotId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "appointmentId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "adminApiKey",
+                         "value":  ""
+                     }
+                 ]
+}
