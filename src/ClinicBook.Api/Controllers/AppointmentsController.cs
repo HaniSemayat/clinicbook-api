@@ -1,4 +1,4 @@
-using ClinicBook.Api.Common;
+﻿using ClinicBook.Api.Common;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
@@ -6,8 +6,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
 
+/// <summary>
+/// Provides endpoints for creating, retrieving, updating, and cancelling appointments.
+/// </summary>
 [ApiController]
 [Route("api/v1/[controller]")]
+[Tags("Appointments")]
 public class AppointmentsController : ControllerBase
 {
     private readonly IAppointmentService _appointmentService;
@@ -17,7 +21,28 @@ public class AppointmentsController : ControllerBase
         _appointmentService = appointmentService;
     }
 
+    /// <summary>
+    /// Books an available appointment slot.
+    /// </summary>
+    /// <remarks>
+    /// Example request:
+    ///
+    ///     {
+    ///       "doctorId": 1,
+    ///       "patientId": 1,
+    ///       "slotId": 1
+    ///     }
+    ///
+    /// </remarks>
+    /// <response code="201">Appointment created successfully.</response>
+    /// <response code="400">Invalid request data.</response>
+    /// <response code="404">Doctor or appointment slot was not found.</response>
+    /// <response code="409">The appointment slot is already booked.</response>
     [HttpPost]
+    [ProducesResponseType(typeof(AppointmentResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public IActionResult Create(CreateAppointmentRequestDto request)
     {
         if (Request.Query.Count > 0)
@@ -35,9 +60,7 @@ public class AppointmentsController : ControllerBase
             return result.ErrorCode switch
             {
                 "SLOT_TAKEN" => Conflict(error),
-
                 "DOCTOR_NOT_FOUND" or "SLOT_NOT_FOUND" => NotFound(error),
-
                 _ => BadRequest(error)
             };
         }
@@ -50,7 +73,15 @@ public class AppointmentsController : ControllerBase
             appointment);
     }
 
+    /// <summary>
+    /// Retrieves an appointment by its unique ID.
+    /// </summary>
+    /// <param name="id">The appointment ID.</param>
+    /// <response code="200">Appointment found.</response>
+    /// <response code="404">Appointment was not found.</response>
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(AppointmentResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     public IActionResult GetById(int id)
     {
         if (Request.Query.Count > 0)
@@ -66,7 +97,15 @@ public class AppointmentsController : ControllerBase
         return Ok(appointment);
     }
 
+    /// <summary>
+    /// Retrieves all appointments belonging to a patient.
+    /// </summary>
+    /// <param name="patientId">The patient's ID.</param>
+    /// <response code="200">Returns the patient's appointments.</response>
+    /// <response code="400">Invalid patient ID.</response>
     [HttpGet("patient/{patientId:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     public IActionResult GetByPatient(int patientId)
     {
         if (Request.Query.Count > 0)
@@ -87,7 +126,18 @@ public class AppointmentsController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Updates an appointment's status.
+    /// </summary>
+    /// <param name="id">The appointment ID.</param>
+    /// <param name="request">The new appointment status.</param>
+    /// <response code="204">Status updated successfully.</response>
+    /// <response code="400">Invalid status.</response>
+    /// <response code="404">Appointment was not found.</response>
     [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     public IActionResult UpdateStatus(
         int id,
         UpdateAppointmentStatusRequestDto request)
@@ -112,7 +162,17 @@ public class AppointmentsController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Cancels an appointment when the cancellation policy allows it.
+    /// </summary>
+    /// <param name="id">The appointment ID.</param>
+    /// <response code="204">Appointment cancelled successfully.</response>
+    /// <response code="404">Appointment was not found.</response>
+    /// <response code="409">Cancellation is not allowed.</response>
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public IActionResult Cancel(int id)
     {
         if (Request.Query.Count > 0)
