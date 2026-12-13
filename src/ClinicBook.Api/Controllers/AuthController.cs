@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using ClinicBook.Api.DTOs.Auth;
 using ClinicBook.Api.DTOs.Common;
@@ -82,10 +82,11 @@ public class AuthController : ControllerBase
         return Ok(new
         {
             Id = userId,
-            FullName = User.FindFirstValue(ClaimTypes.Name),
+            FullName = User.FindFirstValue(ClaimTypes.Name) ?? User.FindFirstValue(JwtRegisteredClaimNames.Name),
             Email = User.FindFirstValue(ClaimTypes.Email)
                 ?? User.FindFirstValue(JwtRegisteredClaimNames.Email),
             Role = User.FindFirstValue(ClaimTypes.Role)
         });
     }
 }
+
