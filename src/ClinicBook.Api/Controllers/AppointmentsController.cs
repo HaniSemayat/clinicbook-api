@@ -1,4 +1,6 @@
-﻿using ClinicBook.Api.Common;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using ClinicBook.Api.Common;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
@@ -39,6 +41,7 @@ public class AppointmentsController : ControllerBase
     /// <response code="404">Doctor or appointment slot was not found.</response>
     /// <response code="409">The appointment slot is already booked.</response>
     [HttpPost]
+    [Authorize(Roles = "Patient")]
     [ProducesResponseType(typeof(AppointmentResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
@@ -48,6 +51,8 @@ public class AppointmentsController : ControllerBase
         if (Request.Query.Count > 0)
             return BadRequest(ApiErrorResponse.Create(
                 "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
+
+        request.PatientId = GetCurrentUserId();
 
         var result = _appointmentService.Create(request);
 
@@ -80,6 +85,7 @@ public class AppointmentsController : ControllerBase
     /// <response code="200">Appointment found.</response>
     /// <response code="404">Appointment was not found.</response>
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Patient,Doctor,Admin")]
     [ProducesResponseType(typeof(AppointmentResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     public IActionResult GetById(int id)
@@ -94,6 +100,9 @@ public class AppointmentsController : ControllerBase
             return NotFound(ApiErrorResponse.Create(
                 "APPOINTMENT_NOT_FOUND", $"Appointment {id} was not found."));
 
+        if (User.IsInRole("Patient") && appointment.PatientId != GetCurrentUserId())
+            return Forbid();
+
         return Ok(appointment);
     }
 
@@ -104,6 +113,7 @@ public class AppointmentsController : ControllerBase
     /// <response code="200">Returns the patient's appointments.</response>
     /// <response code="400">Invalid patient ID.</response>
     [HttpGet("patient/{patientId:int}")]
+    [Authorize(Roles = "Patient")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     public IActionResult GetByPatient(int patientId)
@@ -115,6 +125,9 @@ public class AppointmentsController : ControllerBase
         if (patientId < 1)
             return BadRequest(ApiErrorResponse.Create(
                 "VALIDATION_ERROR", "Patient ID must be greater than zero."));
+
+        if (patientId != GetCurrentUserId())
+            return Forbid();
 
         var appointments = _appointmentService.GetByPatient(patientId);
 
@@ -135,6 +148,7 @@ public class AppointmentsController : ControllerBase
     /// <response code="400">Invalid status.</response>
     /// <response code="404">Appointment was not found.</response>
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Doctor,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
@@ -170,6 +184,7 @@ public class AppointmentsController : ControllerBase
     /// <response code="404">Appointment was not found.</response>
     /// <response code="409">Cancellation is not allowed.</response>
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Patient,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
@@ -179,6 +194,14 @@ public class AppointmentsController : ControllerBase
             return BadRequest(ApiErrorResponse.Create(
                 "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
 
+        var existing = _appointmentService.GetById(id);
+
+        if (existing is null)
+            return NotFound(ApiErrorResponse.Create(
+                "APPOINTMENT_NOT_FOUND", $"Appointment {id} was not found."));
+
+        if (User.IsInRole("Patient") && existing.PatientId != GetCurrentUserId())
+            return Forbid();
         try
         {
             var cancelled = _appointmentService.Cancel(id);
@@ -200,4 +223,13 @@ public class AppointmentsController : ControllerBase
                 "APPOINTMENT_CANNOT_BE_CANCELLED", ex.Message));
         }
     }
+
+    private int GetCurrentUserId()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        return int.TryParse(userId, out var id) ? id : 0;
+    }
 }
+
