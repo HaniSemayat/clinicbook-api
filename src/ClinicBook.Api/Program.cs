@@ -1,10 +1,15 @@
-﻿using System.Text.Json.Serialization;
+using System.Text;
+using System.Text.Json.Serialization;
 using ClinicBook.Api.Configuration;
 using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Middleware;
+using ClinicBook.Api.Models;
 using ClinicBook.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,13 +37,14 @@ builder.Services
     });
 
 builder.Services.AddEndpointsApiExplorer();
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
     {
         Title = "ClinicBook API",
         Version = "v1",
-        Description = "A clinic appointment booking and management API built with ASP.NET Core 8. It provides doctor discovery, available appointment slots, appointment booking, status management, and cancellation.",
+        Description = "A clinic appointment booking and management API built with ASP.NET Core 8. It provides doctor discovery, available appointment slots, appointment booking, status management, cancellation, and JWT authentication.",
         Contact = new Microsoft.OpenApi.Models.OpenApiContact
         {
             Name = "ClinicBook API Project"
@@ -54,6 +60,66 @@ builder.Services.AddSwaggerGen(options =>
     }
 });
 
+// JWT configuration
+var jwtSettings = builder.Configuration
+    .GetSection("Jwt")
+    .Get<JwtSettings>() ?? new JwtSettings();
+
+if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey))
+{
+    throw new InvalidOperationException(
+        "JWT signing key is missing. Configure Jwt__SecretKey.");
+}
+
+if (Encoding.UTF8.GetByteCount(jwtSettings.SecretKey) < 32)
+{
+    throw new InvalidOperationException(
+        "JWT signing key must be at least 32 bytes long.");
+}
+
+if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
+    string.IsNullOrWhiteSpace(jwtSettings.Audience))
+{
+    throw new InvalidOperationException(
+        "JWT issuer and audience must be configured.");
+}
+
+builder.Services.Configure<JwtSettings>(
+    builder.Configuration.GetSection("Jwt"));
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtSettings.Issuer,
+
+            ValidateAudience = true,
+            ValidAudience = jwtSettings.Audience,
+
+            ValidateLifetime = true,
+
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
+
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// Authentication services
+builder.Services.AddSingleton<InMemoryUserStore>();
+builder.Services.AddSingleton<IPasswordHasher<ApplicationUser>,
+    PasswordHasher<ApplicationUser>>();
+
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+
+// Existing application services
 builder.Services.AddSingleton<InMemoryAppointmentStore>();
 
 builder.Services.AddSingleton<IDoctorService, DoctorService>();
@@ -92,14 +158,10 @@ app.UseMiddleware<AdminApiKeyMiddleware>();
 
 app.UseHttpsRedirection();
 app.UseCors("FrontendPolicy");
+
+app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 
 app.Run();
-
-
-
-
-
-
-
