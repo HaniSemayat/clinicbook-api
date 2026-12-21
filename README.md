@@ -427,3 +427,10 @@ ClinicBook is an actively developed backend project demonstrating practical ASP.
 ---
 
 *Developed as a software engineering learning and implementation project.*
+## Security Controls
+
+ClinicBook includes JWT authentication, role-based endpoint authorization, patient ownership checks, authentication rate limiting, a 1 MB Kestrel request-body limit, and security response headers.
+
+See [SECURITY.md](SECURITY.md) for security configuration, deployment guidance, implemented protections, and known limitations.
+
+**Deployment note:** Replace development secrets, configure the production hostname, and use HTTPS before deployment.
