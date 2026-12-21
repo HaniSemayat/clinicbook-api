@@ -183,6 +183,7 @@ builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
 
 // Existing application services
 builder.Services.AddSingleton<InMemoryAppointmentStore>();
+builder.Services.AddSingleton<UploadMetadataStore>();
 
 builder.Services.AddSingleton<IDoctorService, DoctorService>();
 builder.Services.AddSingleton<IAppointmentSlotService, AppointmentSlotService>();
@@ -239,4 +240,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
