@@ -1,5 +1,6 @@
-﻿using ClinicBook.Api.DTOs.Common;
+using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
+using ClinicBook.Api.Storage;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
@@ -14,20 +15,23 @@ public class DoctorsController : ControllerBase
 {
     private readonly IDoctorService _doctorService;
     private readonly IAppointmentSlotService _slotService;
+    private readonly UploadService _uploadService;
 
     public DoctorsController(
         IDoctorService doctorService,
-        IAppointmentSlotService slotService)
+        IAppointmentSlotService slotService,
+        UploadService uploadService)
     {
         _doctorService = doctorService;
         _slotService = slotService;
+        _uploadService = uploadService;
     }
 
     /// <summary>
     /// Retrieves a paginated list of active doctors.
     /// </summary>
     /// <param name="page">Page number, starting from 1.</param>
-    /// <param name="pageSize">Number of doctors per page (1–50).</param>
+    /// <param name="pageSize">Number of doctors per page (1�50).</param>
     /// <param name="specialization">Optional specialty filter.</param>
     /// <response code="200">Returns the requested doctors.</response>
     /// <response code="400">Invalid pagination or unknown query parameter.</response>
@@ -91,6 +95,49 @@ public class DoctorsController : ControllerBase
                 "DOCTOR_NOT_FOUND", $"Doctor with ID {id} was not found."));
 
         return Ok(doctor);
+    }
+
+    /// <summary>
+    /// Retrieves a doctor's public profile photo.
+    /// </summary>
+    /// <param name="id">The doctor's ID.</param>
+    /// <param name="ct">The request cancellation token.</param>
+    /// <response code="200">Returns the profile photo.</response>
+    /// <response code="404">Doctor or profile photo was not found.</response>
+    [HttpGet("{id:int}/photo")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPhoto(
+        int id,
+        CancellationToken ct)
+    {
+        if (Request.Query.Count > 0)
+            return BadRequest(ApiErrorResponse.Create(
+                "UNKNOWN_PARAMETER",
+                "Unknown query parameters are not allowed."));
+
+        if (_doctorService.GetById(id) is null)
+            return NotFound(ApiErrorResponse.Create(
+                "DOCTOR_NOT_FOUND",
+                $"Doctor with ID {id} was not found."));
+
+        var metadata = _uploadService.GetDoctorPhoto(id);
+
+        if (metadata is null)
+            return NotFound(ApiErrorResponse.Create(
+                "DOCTOR_PHOTO_NOT_FOUND",
+                "This doctor does not have a profile photo."));
+
+        var stream = await _uploadService.OpenAsync(metadata, ct);
+
+        if (stream is null)
+            return NotFound(ApiErrorResponse.Create(
+                "DOCTOR_PHOTO_NOT_FOUND",
+                "The doctor's profile photo could not be found."));
+
+        Response.Headers.CacheControl = "public, max-age=604800";
+
+        return File(stream, metadata.ContentType);
     }
 
     /// <summary>
