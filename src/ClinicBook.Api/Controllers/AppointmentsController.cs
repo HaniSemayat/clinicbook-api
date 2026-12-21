@@ -1,9 +1,10 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using ClinicBook.Api.Common;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
+using ClinicBook.Api.Storage;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ClinicBook.Api.Controllers;
@@ -17,10 +18,14 @@ namespace ClinicBook.Api.Controllers;
 public class AppointmentsController : ControllerBase
 {
     private readonly IAppointmentService _appointmentService;
+    private readonly UploadService _uploadService;
 
-    public AppointmentsController(IAppointmentService appointmentService)
+    public AppointmentsController(
+        IAppointmentService appointmentService,
+        UploadService uploadService)
     {
         _appointmentService = appointmentService;
+        _uploadService = uploadService;
     }
 
     /// <summary>
@@ -34,7 +39,6 @@ public class AppointmentsController : ControllerBase
     ///       "patientId": 1,
     ///       "slotId": 1
     ///     }
-    ///
     /// </remarks>
     /// <response code="201">Appointment created successfully.</response>
     /// <response code="400">Invalid request data.</response>
@@ -82,8 +86,6 @@ public class AppointmentsController : ControllerBase
     /// Retrieves an appointment by its unique ID.
     /// </summary>
     /// <param name="id">The appointment ID.</param>
-    /// <response code="200">Appointment found.</response>
-    /// <response code="404">Appointment was not found.</response>
     [HttpGet("{id:int}")]
     [Authorize(Roles = "Patient,Doctor,Admin")]
     [ProducesResponseType(typeof(AppointmentResponseDto), StatusCodes.Status200OK)]
@@ -107,11 +109,123 @@ public class AppointmentsController : ControllerBase
     }
 
     /// <summary>
+    /// Uploads or replaces a private image attachment for an appointment.
+    /// Only the patient who owns the appointment may upload it.
+    /// </summary>
+    /// <param name="id">The appointment ID.</param>
+    /// <param name="file">The image attachment.</param>
+    /// <param name="ct">The request cancellation token.</param>
+    [HttpPost("{id:int}/attachment")]
+    [Authorize(Roles = "Patient")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status413PayloadTooLarge)]
+    public async Task<IActionResult> UploadAttachment(
+        int id,
+        [FromForm] IFormFile? file,
+        CancellationToken ct)
+    {
+        if (Request.Query.Count > 0)
+            return BadRequest(ApiErrorResponse.Create(
+                "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
+
+        var appointment = _appointmentService.GetById(id);
+
+        if (appointment is null)
+            return NotFound(ApiErrorResponse.Create(
+                "APPOINTMENT_NOT_FOUND", $"Appointment {id} was not found."));
+
+        if (appointment.PatientId != GetCurrentUserId())
+            return Forbid();
+
+        if (file is null)
+            return BadRequest(ApiErrorResponse.Create(
+                "FILE_REQUIRED",
+                "Please provide an image using the 'file' form field."));
+
+        var result = await _uploadService.SaveAppointmentPhotoAsync(
+            id,
+            file,
+            ct);
+
+        if (!result.IsValid)
+        {
+            var error = ApiErrorResponse.Create(
+                result.ErrorCode!,
+                result.ErrorMessage!);
+
+            error.Error.TraceId = HttpContext.TraceIdentifier;
+
+            if (result.ErrorCode == "FILE_TOO_LARGE")
+                return StatusCode(StatusCodes.Status413PayloadTooLarge, error);
+
+            return BadRequest(error);
+        }
+
+        return Ok(new
+        {
+            Message = "Appointment attachment uploaded successfully.",
+            AppointmentId = id,
+            OriginalFileName = Path.GetFileName(file.FileName),
+            ContentType = result.ContentType,
+            MaxFileSizeBytes = UploadFileValidator.MaxFileSize
+        });
+    }
+
+    /// <summary>
+    /// Retrieves an appointment's private image attachment.
+    /// Patients can access only their own attachments.
+    /// </summary>
+    /// <param name="id">The appointment ID.</param>
+    /// <param name="ct">The request cancellation token.</param>
+    [HttpGet("{id:int}/attachment")]
+    [Authorize(Roles = "Patient,Doctor,Admin")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAttachment(
+        int id,
+        CancellationToken ct)
+    {
+        if (Request.Query.Count > 0)
+            return BadRequest(ApiErrorResponse.Create(
+                "UNKNOWN_PARAMETER", "Unknown query parameters are not allowed."));
+
+        var appointment = _appointmentService.GetById(id);
+
+        if (appointment is null)
+            return NotFound(ApiErrorResponse.Create(
+                "APPOINTMENT_NOT_FOUND", $"Appointment {id} was not found."));
+
+        if (User.IsInRole("Patient") && appointment.PatientId != GetCurrentUserId())
+            return Forbid();
+
+        var metadata = _uploadService.GetAppointmentPhoto(id);
+
+        if (metadata is null)
+            return NotFound(ApiErrorResponse.Create(
+                "ATTACHMENT_NOT_FOUND",
+                "This appointment does not have an attachment."));
+
+        var stream = await _uploadService.OpenAsync(metadata, ct);
+
+        if (stream is null)
+            return NotFound(ApiErrorResponse.Create(
+                "ATTACHMENT_NOT_FOUND",
+                "The appointment attachment could not be found."));
+
+        Response.Headers.CacheControl = "private, no-store";
+
+        return File(stream, metadata.ContentType);
+    }
+
+    /// <summary>
     /// Retrieves all appointments belonging to a patient.
     /// </summary>
     /// <param name="patientId">The patient's ID.</param>
-    /// <response code="200">Returns the patient's appointments.</response>
-    /// <response code="400">Invalid patient ID.</response>
     [HttpGet("patient/{patientId:int}")]
     [Authorize(Roles = "Patient")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -144,9 +258,6 @@ public class AppointmentsController : ControllerBase
     /// </summary>
     /// <param name="id">The appointment ID.</param>
     /// <param name="request">The new appointment status.</param>
-    /// <response code="204">Status updated successfully.</response>
-    /// <response code="400">Invalid status.</response>
-    /// <response code="404">Appointment was not found.</response>
     [HttpPatch("{id:int}/status")]
     [Authorize(Roles = "Doctor,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -180,9 +291,6 @@ public class AppointmentsController : ControllerBase
     /// Cancels an appointment when the cancellation policy allows it.
     /// </summary>
     /// <param name="id">The appointment ID.</param>
-    /// <response code="204">Appointment cancelled successfully.</response>
-    /// <response code="404">Appointment was not found.</response>
-    /// <response code="409">Cancellation is not allowed.</response>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "Patient,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -202,6 +310,7 @@ public class AppointmentsController : ControllerBase
 
         if (User.IsInRole("Patient") && existing.PatientId != GetCurrentUserId())
             return Forbid();
+
         try
         {
             var cancelled = _appointmentService.Cancel(id);
@@ -232,4 +341,3 @@ public class AppointmentsController : ControllerBase
         return int.TryParse(userId, out var id) ? id : 0;
     }
 }
-
