@@ -30,7 +30,6 @@ public class UploadService
             file,
             validation,
             _metadataStore.SetDoctorPhoto,
-            _metadataStore.GetDoctorPhoto,
             ct);
     }
 
@@ -49,7 +48,6 @@ public class UploadService
             file,
             validation,
             _metadataStore.SetAppointmentPhoto,
-            _metadataStore.GetAppointmentPhoto,
             ct);
     }
 
@@ -69,7 +67,6 @@ public class UploadService
         IFormFile file,
         UploadValidationResult validation,
         Func<StoredFileMetadata, StoredFileMetadata?> replaceMetadata,
-        Func<int, StoredFileMetadata?> getMetadata,
         CancellationToken ct)
     {
         var storedName = $"{Guid.NewGuid():N}{validation.Extension}";
@@ -89,29 +86,67 @@ public class UploadService
         try
         {
             await _fileStorage.SaveAsync(stream, storedName, ct);
-
-            var previous = replaceMetadata(metadata);
-
-            if (previous is not null)
-            {
-                try
-                {
-                    await _fileStorage.DeleteAsync(previous.StoredName, ct);
-                }
-                catch (IOException)
-                {
-                    // The new file is already registered.
-                    // A leftover old file can be cleaned up later.
-                }
-            }
-
-            return validation;
         }
         catch
         {
-            // Do not leave an unregistered file behind.
-            await _fileStorage.DeleteAsync(storedName, CancellationToken.None);
+            // Clean up a partially saved file without masking the original error.
+            try
+            {
+                await _fileStorage.DeleteAsync(
+                    storedName,
+                    CancellationToken.None);
+            }
+            catch
+            {
+                // Preserve the original save exception.
+            }
+
             throw;
         }
+
+        StoredFileMetadata? previous;
+
+        try
+        {
+            previous = replaceMetadata(metadata);
+        }
+        catch
+        {
+            // Metadata was not registered, so the new file is not in use.
+            try
+            {
+                await _fileStorage.DeleteAsync(
+                    storedName,
+                    CancellationToken.None);
+            }
+            catch
+            {
+                // Preserve the original metadata exception.
+            }
+
+            throw;
+        }
+
+        // Metadata now points to the new file. Failure to remove the old
+        // file must never cause the new file to be deleted.
+        if (previous is not null)
+        {
+            try
+            {
+                await _fileStorage.DeleteAsync(
+                    previous.StoredName,
+                    CancellationToken.None);
+            }
+            catch (IOException)
+            {
+                // The old file can be cleaned up later.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // The new file remains registered and usable.
+            }
+        }
+
+        return validation;
     }
 }
