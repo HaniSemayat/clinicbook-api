@@ -180,6 +180,7 @@ builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<UploadService>();
 
 // Existing application services
 builder.Services.AddSingleton<InMemoryAppointmentStore>();
@@ -240,5 +241,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
 
