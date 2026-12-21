@@ -17,7 +17,7 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Limits.MaxRequestBodySize = 1_048_576;
+    options.Limits.MaxRequestBodySize = UploadFileValidator.MaxRequestSize;
 });
 
 builder.Services
@@ -208,6 +208,36 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Apply a larger request limit only to image upload endpoints.
+// All other API requests retain the original 1 MB limit.
+app.Use(async (context, next) =>
+{
+    var requestLimitFeature = context.Features
+        .Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+
+    if (requestLimitFeature is not null && !requestLimitFeature.IsReadOnly)
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+
+        var isDoctorPhotoUpload =
+            HttpMethods.IsPost(context.Request.Method) &&
+            context.Request.Path.StartsWithSegments("/api/v1/admin/doctors") &&
+            path.EndsWith("/photo", StringComparison.OrdinalIgnoreCase);
+
+        var isAppointmentAttachmentUpload =
+            HttpMethods.IsPost(context.Request.Method) &&
+            context.Request.Path.StartsWithSegments("/api/v1/appointments") &&
+            path.EndsWith("/attachment", StringComparison.OrdinalIgnoreCase);
+
+        requestLimitFeature.MaxRequestBodySize =
+            isDoctorPhotoUpload || isAppointmentAttachmentUpload
+                ? UploadFileValidator.MaxRequestSize
+                : 1_048_576;
+    }
+
+    await next();
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -241,6 +271,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
 
 
