@@ -47,6 +47,7 @@ public class AdminController : ControllerBase
     /// </summary>
     /// <param name="id">The doctor's ID.</param>
     /// <param name="file">The image file.</param>
+/// <param name="ct">The request cancellation token.</param>
     [HttpPost("doctors/{id:int}/photo")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -111,3 +112,4 @@ public class AdminController : ControllerBase
         });
     }
 }
+
