@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using ClinicBook.Api.Configuration;
 using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.Common;
@@ -9,6 +10,7 @@ using ClinicBook.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -136,6 +138,34 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            ApiErrorResponse.Create(
+                "RATE_LIMIT_EXCEEDED",
+                "Too many authentication requests. Please try again later."),
+            cancellationToken);
+    };
+
+    options.AddPolicy("Auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+
 // Authentication services
 builder.Services.AddSingleton<InMemoryUserStore>();
 builder.Services.AddSingleton<IPasswordHasher<ApplicationUser>,
@@ -182,7 +212,9 @@ app.UseMiddleware<AuditLogMiddleware>();
 app.UseMiddleware<AdminApiKeyMiddleware>();
 
 app.UseHttpsRedirection();
+app.UseRouting();
 app.UseCors("FrontendPolicy");
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

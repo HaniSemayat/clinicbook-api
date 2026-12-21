@@ -1,10 +1,11 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using ClinicBook.Api.DTOs.Auth;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ClinicBook.Api.Controllers;
 
@@ -23,6 +24,7 @@ public class AuthController : ControllerBase
     /// Registers a new patient account.
     /// </summary>
     [HttpPost("register")]
+    [EnableRateLimiting("Auth")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -48,6 +50,7 @@ public class AuthController : ControllerBase
     /// Authenticates a user and returns a JWT access token.
     /// </summary>
     [HttpPost("login")]
+    [EnableRateLimiting("Auth")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
