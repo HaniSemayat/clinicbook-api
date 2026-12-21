@@ -1,90 +1,137 @@
-@ClinicBook.Api_HostAddress = http://localhost:5137
-
-GET {{ClinicBook.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
-
-### Get all doctors
-GET http://localhost:5137/api/v1/doctors
-
-### Get doctors with pagination
-GET http://localhost:5137/api/v1/doctors?page=1&pageSize=2
-
-### Filter doctors by specialty
-GET http://localhost:5137/api/v1/doctors?specialization=Cardiology
-
-### Get doctor by ID
-GET http://localhost:5137/api/v1/doctors/2
-
-### Get available slots for doctor 1
-GET http://localhost:5137/api/v1/doctors/1/slots
-
-### Get available slots for doctor 2
-GET http://localhost:5137/api/v1/doctors/2/slots
-
-### Get slots for nonexistent doctor
-GET http://localhost:5137/api/v1/doctors/999/slots
+﻿@ClinicBook.Api_HostAddress = http://localhost:5137
+@doctorId = 1
+@slotId = 1
+@appointmentId = 1
+@patientEmail = clinicbook.upload.test@example.com
+@patientPassword = ClinicBookTest123!
 
 ### Health check
-GET http://localhost:5137/api/v1/health
+GET {{ClinicBook.Api_HostAddress}}/api/v1/health
+
+### Get all doctors
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors
+
+### Get doctors with pagination
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors?page=1&pageSize=2
+
+### Filter doctors by specialty
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors?specialization=Cardiology
+
+### Get doctor by ID
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors/{{doctorId}}
+
+### Get available slots - choose a valid slot ID for booking
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors/{{doctorId}}/slots
+
+### Register test patient (if already registered, use login below)
+# @name registerPatient
+POST {{ClinicBook.Api_HostAddress}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "ClinicBook Upload Tester",
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+### Login as test patient
+# @name loginPatient
+POST {{ClinicBook.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+### Get current patient identity
+GET {{ClinicBook.Api_HostAddress}}/api/v1/auth/me
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
 
 ### Book an appointment
-POST http://localhost:5137/api/v1/appointments
+# First choose an available slot from the slots request above.
+# Update @slotId and @appointmentId using the booking response.
+# @name bookAppointment
+POST {{ClinicBook.Api_HostAddress}}/api/v1/appointments
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "doctorId": 1,
-  "patientId": 1,
-  "slotId": 1
+  "doctorId": {{doctorId}},
+  "patientId": {{loginPatient.response.body.$.user.id}},
+  "slotId": {{slotId}}
 }
 
-### Try booking the same slot again (expect 409)
-POST http://localhost:5137/api/v1/appointments
-Content-Type: application/json
+### Get appointment
+GET {{ClinicBook.Api_HostAddress}}/api/v1/appointments/{{appointmentId}}
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
 
-{
-  "doctorId": 1,
-  "patientId": 2,
-  "slotId": 1
-}
+### Upload valid PNG attachment (expect success)
+POST {{ClinicBook.Api_HostAddress}}/api/v1/appointments/{{appointmentId}}/attachment
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=ClinicBookBoundary
 
-### Get appointment 1
-GET http://localhost:5137/api/v1/appointments/1
+--ClinicBookBoundary
+Content-Disposition: form-data; name="file"; filename="valid.png"
+Content-Type: image/png
 
-### Get appointments for patient 1
-GET http://localhost:5137/api/v1/appointments/patient/1
+< C:\Temp\ClinicBookUploadTests\valid.png
+--ClinicBookBoundary--
 
-### Update appointment 1 status
-PATCH http://localhost:5137/api/v1/appointments/1/status
-Content-Type: application/json
+### Upload oversized PNG (expect 413 FILE_TOO_LARGE)
+POST {{ClinicBook.Api_HostAddress}}/api/v1/appointments/{{appointmentId}}/attachment
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=ClinicBookBoundary
 
-{
-  "status": "Cancelled"
-}
+--ClinicBookBoundary
+Content-Disposition: form-data; name="file"; filename="oversized.png"
+Content-Type: image/png
 
-### Get doctor 1 slots after booking
-GET http://localhost:5137/api/v1/doctors/1/slots
+< C:\Temp\ClinicBookUploadTests\oversized.png
+--ClinicBookBoundary--
 
-### Cancel appointment 1
-DELETE http://localhost:5137/api/v1/appointments/1
+### Upload unsupported GIF (expect 400 FILE_TYPE_NOT_ALLOWED)
+POST {{ClinicBook.Api_HostAddress}}/api/v1/appointments/{{appointmentId}}/attachment
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=ClinicBookBoundary
 
-### Try to get appointment 1 after cancellation
-GET http://localhost:5137/api/v1/appointments/1
+--ClinicBookBoundary
+Content-Disposition: form-data; name="file"; filename="unsupported.gif"
+Content-Type: image/gif
+
+< C:\Temp\ClinicBookUploadTests\unsupported.gif
+--ClinicBookBoundary--
+
+### Upload text disguised as JPEG (expect 400 FILE_SIGNATURE_INVALID)
+POST {{ClinicBook.Api_HostAddress}}/api/v1/appointments/{{appointmentId}}/attachment
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=ClinicBookBoundary
+
+--ClinicBookBoundary
+Content-Disposition: form-data; name="file"; filename="disguised.jpg"
+Content-Type: image/jpeg
+
+< C:\Temp\ClinicBookUploadTests\disguised.jpg
+--ClinicBookBoundary--
+
+### Download private appointment attachment
+GET {{ClinicBook.Api_HostAddress}}/api/v1/appointments/{{appointmentId}}/attachment
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
+
+### Get doctor profile photo
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors/{{doctorId}}/photo
 
 ### Unknown doctor query parameter (expect 400)
-GET http://localhost:5137/api/v1/doctors?unknown=value
+GET {{ClinicBook.Api_HostAddress}}/api/v1/doctors?unknown=value
 
-### Unknown appointment query parameter (expect 400)
-GET http://localhost:5137/api/v1/appointments/1?unknown=value
-
-### Invalid JSON property (expect 400)
-POST http://localhost:5137/api/v1/appointments
+### Invalid appointment JSON property (expect 400)
+POST {{ClinicBook.Api_HostAddress}}/api/v1/appointments
+Authorization: Bearer {{loginPatient.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "doctorId": 1,
-  "patientId": 1,
-  "slotId": 1,
+  "doctorId": {{doctorId}},
+  "patientId": {{loginPatient.response.body.$.user.id}},
+  "slotId": {{slotId}},
   "unknownField": "not allowed"
 }
