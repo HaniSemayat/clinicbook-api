@@ -7,6 +7,7 @@ using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Middleware;
 using ClinicBook.Api.Models;
 using ClinicBook.Api.Services;
+using ClinicBook.Api.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -178,6 +179,8 @@ builder.Services.AddSingleton<IPasswordHasher<ApplicationUser>,
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
+builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
+
 // Existing application services
 builder.Services.AddSingleton<InMemoryAppointmentStore>();
 
@@ -236,3 +239,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
