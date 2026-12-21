@@ -12,6 +12,7 @@ public record UploadValidationResult(
 public static class UploadFileValidator
 {
     public const long MaxFileSize = 5 * 1024 * 1024;
+    public const long MaxRequestSize = MaxFileSize + (64 * 1024);
 
     private static readonly Dictionary<string, string> AllowedTypes =
         new(StringComparer.OrdinalIgnoreCase)
@@ -127,3 +128,4 @@ public static class UploadFileValidator
             message);
     }
 }
+
