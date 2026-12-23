@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using ClinicBook.Api.Configuration;
@@ -182,6 +182,10 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
 builder.Services.AddScoped<UploadService>();
 
+// Appointment notifications
+builder.Services.AddSingleton<INotificationSender, LoggingNotificationSender>();
+builder.Services.AddSingleton<IAppointmentNotificationService, AppointmentNotificationService>();
+
 // Existing application services
 builder.Services.AddSingleton<InMemoryAppointmentStore>();
 builder.Services.AddSingleton<UploadMetadataStore>();
@@ -271,6 +275,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
 
 
