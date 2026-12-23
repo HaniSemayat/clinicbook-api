@@ -233,3 +233,31 @@ Upload tests cover valid images, oversized files, unsupported extensions, and co
 This document describes the current implementation and distinguishes it from planned functionality.
 
 The SRS remains the primary source for functional and non-functional requirements.
+
+## 13. Appointment Notifications
+
+The appointment service triggers notification events after successful operations.
+
+| Event | Trigger |
+|---|---|
+| `AppointmentBooked` | A patient successfully books an appointment |
+| `AppointmentCancelled` | An appointment is successfully cancelled |
+| `AppointmentStatusChanged` | An appointment status is successfully changed |
+
+### Current delivery implementation
+
+- `IAppointmentNotificationService` separates notification operations from appointment business logic.
+- `INotificationSender` abstracts the delivery mechanism.
+- `LoggingNotificationSender` simulates email delivery by writing notification details to application logs.
+- Notification templates HTML-encode patient, doctor, and status values.
+- Appointment display times are formatted with the East Africa Time offset.
+- Notification errors are logged and do not undo successful appointment operations.
+- SMS delivery is not implemented. The application currently has no patient phone-number field or SMS provider, so SMS is explicitly logged as skipped.
+
+### Delivery limitations
+
+This is a local synchronous notification simulation, not a real email or SMS delivery system.
+
+Notifications are not stored in a durable queue. A process failure can lose an event, and there are no delivery retries or provider acknowledgements.
+
+Future improvements include a background worker, durable outbox/queue, retry policies, real email provider integration, verified patient phone numbers, and an SMS gateway.
