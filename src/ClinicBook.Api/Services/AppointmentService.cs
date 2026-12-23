@@ -1,4 +1,4 @@
-using ClinicBook.Api.Common;
+﻿using ClinicBook.Api.Common;
 using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.Models;
@@ -10,18 +10,22 @@ public class AppointmentService : IAppointmentService
     private readonly InMemoryAppointmentStore _store;
     private readonly IAppointmentSlotService _slotService;
     private readonly IDoctorService _doctorService;
+    private readonly IAppointmentNotificationService _notifications;
 
     public AppointmentService(
         InMemoryAppointmentStore store,
         IAppointmentSlotService slotService,
-        IDoctorService doctorService)
+        IDoctorService doctorService,
+        IAppointmentNotificationService notifications)
     {
         _store = store;
         _slotService = slotService;
         _doctorService = doctorService;
+        _notifications = notifications;
     }
 
-    public Result<AppointmentResponseDto> Create(CreateAppointmentRequestDto request)
+    public Result<AppointmentResponseDto> Create(
+        CreateAppointmentRequestDto request)
     {
         if (request.DoctorId < 1)
             return Result<AppointmentResponseDto>.Failure(
@@ -51,11 +55,13 @@ public class AppointmentService : IAppointmentService
 
         if (!slot.IsAvailable)
             return Result<AppointmentResponseDto>.Failure(
-                "SLOT_TAKEN", "This appointment slot has already been booked.");
+                "SLOT_TAKEN",
+                "This appointment slot has already been booked.");
 
         if (slot.StartTime <= DateTime.Now)
             return Result<AppointmentResponseDto>.Failure(
-                "VALIDATION_ERROR", "Cannot book an appointment in the past.");
+                "VALIDATION_ERROR",
+                "Cannot book an appointment in the past.");
 
         var appointment = new Appointment
         {
@@ -66,14 +72,23 @@ public class AppointmentService : IAppointmentService
             Status = "Confirmed"
         };
 
-        if (!_store.TryCreate(appointment, out var created) || created is null)
+        if (!_store.TryCreate(appointment, out var created) ||
+            created is null)
+        {
             return Result<AppointmentResponseDto>.Failure(
-                "SLOT_TAKEN", "This appointment slot has already been booked.");
+                "SLOT_TAKEN",
+                "This appointment slot has already been booked.");
+        }
 
-        return Result<AppointmentResponseDto>.Success(ToResponse(created));
+        var response = ToResponse(created);
+
+        _notifications.NotifyBooked(response);
+
+        return Result<AppointmentResponseDto>.Success(response);
     }
 
-    public IReadOnlyList<AppointmentResponseDto> GetByPatient(int patientId)
+    public IReadOnlyList<AppointmentResponseDto> GetByPatient(
+        int patientId)
     {
         return _store.GetByPatient(patientId)
             .Select(ToResponse)
@@ -84,19 +99,51 @@ public class AppointmentService : IAppointmentService
     {
         var appointment = _store.GetById(id);
 
-        return appointment is null ? null : ToResponse(appointment);
+        return appointment is null
+            ? null
+            : ToResponse(appointment);
     }
 
     public bool UpdateStatus(int id, string status)
     {
         var allowedStatuses = new[] { "Confirmed", "Completed" };
 
-        if (!allowedStatuses.Contains(status, StringComparer.OrdinalIgnoreCase))
+        if (!allowedStatuses.Contains(
+            status,
+            StringComparer.OrdinalIgnoreCase))
+        {
             throw new ArgumentException(
                 "Status must be Confirmed or Completed. Use the cancellation endpoint to cancel an appointment.");
+        }
 
-        return _store.UpdateStatus(id, allowedStatuses.First(
-            s => s.Equals(status, StringComparison.OrdinalIgnoreCase)));
+        var normalizedStatus = allowedStatuses.First(
+            s => s.Equals(
+                status,
+                StringComparison.OrdinalIgnoreCase));
+
+        var existing = _store.GetById(id);
+
+        if (existing is null)
+            return false;
+
+        if (existing.Status.Equals(
+            normalizedStatus,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var updated = _store.UpdateStatus(id, normalizedStatus);
+
+        if (updated)
+        {
+            var appointment = _store.GetById(id);
+
+            if (appointment is not null)
+                _notifications.NotifyStatusChanged(ToResponse(appointment));
+        }
+
+        return updated;
     }
 
     public bool Cancel(int id)
@@ -110,10 +157,13 @@ public class AppointmentService : IAppointmentService
             return true;
 
         if (appointment.Status == "Completed")
+        {
             throw new InvalidOperationException(
                 "A completed appointment cannot be cancelled.");
+        }
 
-        var timeUntilAppointment = appointment.StartTime - DateTime.Now;
+        var timeUntilAppointment =
+            appointment.StartTime - DateTime.Now;
 
         if (timeUntilAppointment < TimeSpan.FromHours(2))
         {
@@ -121,10 +171,22 @@ public class AppointmentService : IAppointmentService
                 "Appointments must be cancelled at least two hours before their start time.");
         }
 
-        return _store.UpdateStatus(id, "Cancelled");
+        var cancelled = _store.UpdateStatus(id, "Cancelled");
+
+        if (cancelled)
+        {
+            var updatedAppointment = _store.GetById(id);
+
+            if (updatedAppointment is not null)
+                _notifications.NotifyCancelled(
+                    ToResponse(updatedAppointment));
+        }
+
+        return cancelled;
     }
 
-    private static AppointmentResponseDto ToResponse(Appointment appointment)
+    private static AppointmentResponseDto ToResponse(
+        Appointment appointment)
     {
         return new AppointmentResponseDto
         {
