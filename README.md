@@ -434,3 +434,12 @@ ClinicBook includes JWT authentication, role-based endpoint authorization, patie
 See [SECURITY.md](SECURITY.md) for security configuration, deployment guidance, implemented protections, and known limitations.
 
 **Deployment note:** Replace development secrets, configure the production hostname, and use HTTPS before deployment.
+
+### Appointment notifications
+
+- Appointment booking, cancellation, and status changes trigger notification events.
+- Email delivery is currently simulated through application logging.
+- Notification templates encode dynamic HTML content.
+- Appointment times are displayed using the East Africa Time offset.
+- SMS delivery is not yet configured because patient phone numbers and an SMS provider are not implemented.
+- Durable background delivery and retries remain future improvements.
