@@ -8,8 +8,6 @@ namespace ClinicBook.Api.Services;
 public class AppointmentNotificationService
     : IAppointmentNotificationService
 {
-    private static readonly TimeSpan EastAfricaOffset =
-        TimeSpan.FromHours(3);
 
     private readonly InMemoryUserStore _userStore;
     private readonly IDoctorService _doctorService;
@@ -144,28 +142,12 @@ public class AppointmentNotificationService
             patient.Id);
     }
 
-    private static string FormatEastAfricaTime(DateTime value)
+    private static string FormatEastAfricaTime(DateTimeOffset value)
     {
-        DateTimeOffset appointmentTime;
-
-        if (value.Kind == DateTimeKind.Utc)
-        {
-            appointmentTime = new DateTimeOffset(value);
-        }
-        else if (value.Kind == DateTimeKind.Local)
-        {
-            appointmentTime = new DateTimeOffset(value);
-        }
-        else
-        {
-            // Existing appointment slots use local/unspecified DateTime
-            // values. Interpret these using the server's local timezone.
-            appointmentTime = new DateTimeOffset(
-                DateTime.SpecifyKind(value, DateTimeKind.Local));
-        }
-
-        return appointmentTime
-            .ToOffset(EastAfricaOffset)
+        return value
+            .ToOffset(TimeSpan.FromHours(3))
             .ToString("dddd, dd MMMM yyyy 'at' HH:mm 'EAT'");
     }
 }
+
+
