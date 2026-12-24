@@ -8,9 +8,9 @@ public class AppointmentResponseDto
 
     public int PatientId { get; set; }
 
-    public DateTime StartTime { get; set; }
+    public DateTimeOffset StartTime { get; set; }
 
-    public DateTime EndTime { get; set; }
+    public DateTimeOffset EndTime { get; set; }
 
     public string Status { get; set; } = "Confirmed";
 }
