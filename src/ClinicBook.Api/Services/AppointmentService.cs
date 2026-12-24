@@ -58,7 +58,7 @@ public class AppointmentService : IAppointmentService
                 "SLOT_TAKEN",
                 "This appointment slot has already been booked.");
 
-        if (slot.StartTime <= DateTime.Now)
+        if (slot.StartTime <= EastAfricaTime.Now)
             return Result<AppointmentResponseDto>.Failure(
                 "VALIDATION_ERROR",
                 "Cannot book an appointment in the past.");
@@ -163,7 +163,7 @@ public class AppointmentService : IAppointmentService
         }
 
         var timeUntilAppointment =
-            appointment.StartTime - DateTime.Now;
+            appointment.StartTime - EastAfricaTime.Now;
 
         if (timeUntilAppointment < TimeSpan.FromHours(2))
         {
@@ -199,3 +199,4 @@ public class AppointmentService : IAppointmentService
         };
     }
 }
+
