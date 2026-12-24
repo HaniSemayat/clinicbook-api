@@ -9,12 +9,12 @@ public class InMemoryAppointmentStore
     private readonly HashSet<string> _bookedSlots = [];
     private int _nextId = 1;
 
-    private static string GetSlotKey(int doctorId, DateTime startTime)
+    private static string GetSlotKey(int doctorId, DateTimeOffset startTime)
     {
-        return $"{doctorId}:{startTime:O}";
+        return $"{doctorId}:{startTime.UtcDateTime.Ticks}";
     }
 
-    public bool IsBooked(int doctorId, DateTime startTime)
+    public bool IsBooked(int doctorId, DateTimeOffset startTime)
     {
         lock (_lock)
         {
@@ -76,3 +76,4 @@ public class InMemoryAppointmentStore
         }
     }
 }
+
