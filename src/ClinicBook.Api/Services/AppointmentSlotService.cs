@@ -1,4 +1,5 @@
-﻿using ClinicBook.Api.Data;
+﻿using ClinicBook.Api.Common;
+using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.AppointmentSlots;
 
 namespace ClinicBook.Api.Services;
@@ -15,17 +16,18 @@ public class AppointmentSlotService : IAppointmentSlotService
     public IReadOnlyList<AppointmentSlotResponseDto> GetAvailableSlots(int doctorId)
     {
         var slots = new List<AppointmentSlotResponseDto>();
+        var today = EastAfricaTime.Now.Date;
         var slotId = 1;
 
         for (var dayOffset = 0; dayOffset < 7; dayOffset++)
         {
-            var date = DateTime.Today.AddDays(dayOffset);
+            var date = today.AddDays(dayOffset);
 
             if (date.DayOfWeek == DayOfWeek.Sunday)
                 continue;
 
-            var openingTime = date.AddHours(8).AddMinutes(30);
-            var closingTime = date.AddHours(17);
+            var openingTime = EastAfricaTime.At(date, 8, 30);
+            var closingTime = EastAfricaTime.At(date, 17, 0);
 
             for (var start = openingTime;
                  start.AddMinutes(30) <= closingTime;
