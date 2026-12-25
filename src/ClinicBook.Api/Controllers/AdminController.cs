@@ -1,4 +1,4 @@
-using ClinicBook.Api.DTOs.Common;
+﻿using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Services;
 using ClinicBook.Api.Storage;
 using Microsoft.AspNetCore.Mvc;
@@ -57,7 +57,7 @@ public class AdminController : ControllerBase
     [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> UploadDoctorPhoto(
         int id,
-        [FromForm] IFormFile? file,
+        IFormFile? file,
         CancellationToken ct)
     {
         if (id <= 0)
@@ -112,4 +112,5 @@ public class AdminController : ControllerBase
         });
     }
 }
+
 
