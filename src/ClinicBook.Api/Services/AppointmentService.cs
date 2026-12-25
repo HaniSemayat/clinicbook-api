@@ -24,7 +24,7 @@ public class AppointmentService : IAppointmentService
         _notifications = notifications;
     }
 
-    public Result<AppointmentResponseDto> Create(
+    public async Task<Result<AppointmentResponseDto>> Create(
         CreateAppointmentRequestDto request)
     {
         if (request.DoctorId < 1)
@@ -82,7 +82,7 @@ public class AppointmentService : IAppointmentService
 
         var response = ToResponse(created);
 
-        _notifications.NotifyBooked(response);
+        await _notifications.NotifyBookedAsync(response);
 
         return Result<AppointmentResponseDto>.Success(response);
     }
@@ -104,7 +104,7 @@ public class AppointmentService : IAppointmentService
             : ToResponse(appointment);
     }
 
-    public bool UpdateStatus(int id, string status)
+    public async Task<bool> UpdateStatus(int id, string status)
     {
         var allowedStatuses = new[] { "Confirmed", "Completed" };
 
@@ -140,13 +140,13 @@ public class AppointmentService : IAppointmentService
             var appointment = _store.GetById(id);
 
             if (appointment is not null)
-                _notifications.NotifyStatusChanged(ToResponse(appointment));
+                await _notifications.NotifyStatusChangedAsync(ToResponse(appointment));
         }
 
         return updated;
     }
 
-    public bool Cancel(int id)
+    public async Task<bool> Cancel(int id)
     {
         var appointment = _store.GetById(id);
 
@@ -178,7 +178,7 @@ public class AppointmentService : IAppointmentService
             var updatedAppointment = _store.GetById(id);
 
             if (updatedAppointment is not null)
-                _notifications.NotifyCancelled(
+                await _notifications.NotifyCancelledAsync(
                     ToResponse(updatedAppointment));
         }
 
@@ -199,4 +199,10 @@ public class AppointmentService : IAppointmentService
         };
     }
 }
+
+
+
+
+
+
 
