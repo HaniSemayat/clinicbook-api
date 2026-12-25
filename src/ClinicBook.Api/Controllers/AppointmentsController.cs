@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using ClinicBook.Api.Common;
 using ClinicBook.Api.DTOs.Appointments;
@@ -125,7 +125,7 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> UploadAttachment(
         int id,
-        [FromForm] IFormFile? file,
+        IFormFile? file,
         CancellationToken ct)
     {
         if (Request.Query.Count > 0)
@@ -341,3 +341,4 @@ public class AppointmentsController : ControllerBase
         return int.TryParse(userId, out var id) ? id : 0;
     }
 }
+
