@@ -50,7 +50,7 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
-    public IActionResult Create(CreateAppointmentRequestDto request)
+    public async Task<IActionResult> Create(CreateAppointmentRequestDto request)
     {
         if (Request.Query.Count > 0)
             return BadRequest(ApiErrorResponse.Create(
@@ -58,7 +58,7 @@ public class AppointmentsController : ControllerBase
 
         request.PatientId = GetCurrentUserId();
 
-        var result = _appointmentService.Create(request);
+        var result = await _appointmentService.Create(request);
 
         if (!result.IsSuccess)
         {
@@ -263,7 +263,7 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    public IActionResult UpdateStatus(
+    public async Task<IActionResult> UpdateStatus(
         int id,
         UpdateAppointmentStatusRequestDto request)
     {
@@ -273,7 +273,7 @@ public class AppointmentsController : ControllerBase
 
         try
         {
-            var updated = _appointmentService.UpdateStatus(id, request.Status);
+            var updated = await _appointmentService.UpdateStatus(id, request.Status);
 
             if (!updated)
                 return NotFound(ApiErrorResponse.Create(
@@ -296,7 +296,7 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
-    public IActionResult Cancel(int id)
+    public async Task<IActionResult> Cancel(int id)
     {
         if (Request.Query.Count > 0)
             return BadRequest(ApiErrorResponse.Create(
@@ -313,7 +313,7 @@ public class AppointmentsController : ControllerBase
 
         try
         {
-            var cancelled = _appointmentService.Cancel(id);
+            var cancelled = await _appointmentService.Cancel(id);
 
             if (!cancelled)
                 return NotFound(ApiErrorResponse.Create(
@@ -341,4 +341,10 @@ public class AppointmentsController : ControllerBase
         return int.TryParse(userId, out var id) ? id : 0;
     }
 }
+
+
+
+
+
+
 
