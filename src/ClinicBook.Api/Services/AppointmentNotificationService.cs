@@ -1,5 +1,7 @@
 ﻿using System.Net;
 using ClinicBook.Api.Data;
+using ClinicBook.Api.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using ClinicBook.Api.DTOs.Appointments;
 using ClinicBook.Api.Notifications;
 
@@ -13,44 +15,53 @@ public class AppointmentNotificationService
     private readonly IDoctorService _doctorService;
     private readonly INotificationSender _sender;
     private readonly ILogger<AppointmentNotificationService> _logger;
+    private readonly IHubContext<AppointmentHub> _hubContext;
 
     public AppointmentNotificationService(
         InMemoryUserStore userStore,
         IDoctorService doctorService,
         INotificationSender sender,
-        ILogger<AppointmentNotificationService> logger)
+        ILogger<AppointmentNotificationService> logger,
+        IHubContext<AppointmentHub> hubContext)
     {
         _userStore = userStore;
         _doctorService = doctorService;
         _sender = sender;
         _logger = logger;
+        _hubContext = hubContext;
     }
 
-    public void NotifyBooked(AppointmentResponseDto appointment)
+    public async Task NotifyBookedAsync(AppointmentResponseDto appointment)
     {
         SendNotification(
             appointment,
             "AppointmentBooked",
             "Your ClinicBook appointment is confirmed",
             "Your appointment has been successfully booked.");
+
+        await SendRealtimeNotificationAsync("AppointmentBooked", appointment);
     }
 
-    public void NotifyCancelled(AppointmentResponseDto appointment)
+    public async Task NotifyCancelledAsync(AppointmentResponseDto appointment)
     {
         SendNotification(
             appointment,
             "AppointmentCancelled",
             "Your ClinicBook appointment was cancelled",
             "Your appointment has been cancelled successfully.");
+
+        await SendRealtimeNotificationAsync("AppointmentCancelled", appointment);
     }
 
-    public void NotifyStatusChanged(AppointmentResponseDto appointment)
+    public async Task NotifyStatusChangedAsync(AppointmentResponseDto appointment)
     {
         SendNotification(
             appointment,
             "AppointmentStatusChanged",
             "Your ClinicBook appointment status was updated",
             $"Your appointment status is now {appointment.Status}.");
+
+        await SendRealtimeNotificationAsync("AppointmentStatusChanged", appointment);
     }
 
     private void SendNotification(
@@ -142,6 +153,42 @@ public class AppointmentNotificationService
             patient.Id);
     }
 
+    private async Task SendRealtimeNotificationAsync(
+        string eventType,
+        AppointmentResponseDto appointment)
+    {
+        var payload = new AppointmentRealtimeEventDto
+        {
+            AppointmentId = appointment.Id,
+            DoctorId = appointment.DoctorId,
+            StartTime = appointment.StartTime,
+            EndTime = appointment.EndTime,
+            Status = appointment.Status,
+            OccurredAtUtc = DateTimeOffset.UtcNow
+        };
+
+        try
+        {
+            await _hubContext.Clients
+                .Group(AppointmentHub.PatientGroupName(appointment.PatientId))
+                .SendAsync(eventType, payload);
+
+            _logger.LogInformation(
+                "Real-time event {EventType} sent for appointment {AppointmentId}.",
+                eventType,
+                appointment.Id);
+        }
+        catch (Exception ex)
+        {
+            // A real-time delivery failure must not undo a booking or update.
+            _logger.LogError(
+                ex,
+                "Real-time event {EventType} failed for appointment {AppointmentId}.",
+                eventType,
+                appointment.Id);
+        }
+    }
+
     private static string FormatEastAfricaTime(DateTimeOffset value)
     {
         return value
@@ -149,5 +196,13 @@ public class AppointmentNotificationService
             .ToString("dddd, dd MMMM yyyy 'at' HH:mm 'EAT'");
     }
 }
+
+
+
+
+
+
+
+
 
 
