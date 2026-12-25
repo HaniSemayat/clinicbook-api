@@ -4,9 +4,10 @@ namespace ClinicBook.Api.Services;
 
 public interface IAppointmentNotificationService
 {
-    void NotifyBooked(AppointmentResponseDto appointment);
+    Task NotifyBookedAsync(AppointmentResponseDto appointment);
 
-    void NotifyCancelled(AppointmentResponseDto appointment);
+    Task NotifyCancelledAsync(AppointmentResponseDto appointment);
 
-    void NotifyStatusChanged(AppointmentResponseDto appointment);
+    Task NotifyStatusChangedAsync(AppointmentResponseDto appointment);
 }
+
