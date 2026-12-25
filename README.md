@@ -4,7 +4,7 @@
 
 ClinicBook is a RESTful backend application built with **C# and ASP.NET Core Web API (.NET 8)**. It provides a foundation for managing clinic doctors, viewing appointment availability, booking appointments, and controlling access to appointment operations.
 
-The project focuses on backend development, clean architecture, validation, authentication, authorization, and API documentation.
+The project focuses on backend development, clean architecture, validation, authentication, authorization, real-time communication, and API documentation.
 
 ---
 
@@ -18,6 +18,7 @@ ClinicBook aims to:
 - Prevent conflicting appointment bookings.
 - Apply consistent validation and error handling.
 - Provide interactive API documentation through Swagger/OpenAPI.
+- Deliver real-time appointment updates to authenticated patients.
 
 ## 2. Technology Stack
 
@@ -26,6 +27,7 @@ ClinicBook aims to:
 | C# | Main programming language |
 | .NET 8 | Development platform |
 | ASP.NET Core Web API | REST API framework |
+| SignalR | Real-time appointment notifications |
 | JWT Bearer | Authentication |
 | PasswordHasher | Secure password hashing |
 | Swagger / OpenAPI | API documentation and exploration |
@@ -42,11 +44,13 @@ clinicbook-api/
 │
 ├── ClinicBook.sln
 ├── README.md
+├── SECURITY.md
 │
 ├── docs/
 │   ├── srs.md
 │   ├── api-design.md
 │   ├── logging-policy.md
+│   ├── real-time-notifications.md
 │   ├── openapi.json
 │   └── ClinicBook.postman_collection.json
 │
@@ -56,6 +60,9 @@ clinicbook-api/
     │   ├── Services/
     │   ├── Models/
     │   ├── DTOs/
+    │   │   └── Appointments/
+    │   ├── Hubs/
+    │   │   └── AppointmentHub.cs
     │   ├── Data/
     │   ├── Configuration/
     │   ├── Middleware/
@@ -71,7 +78,8 @@ clinicbook-api/
 - **Controllers:** Handle HTTP requests and responses.
 - **Services:** Implement application and business logic.
 - **Models:** Represent the core clinic entities.
-- **DTOs:** Define data exchanged through API requests and responses.
+- **DTOs:** Define data exchanged through API requests and responses, including real-time notification payloads.
+- **Hubs:** Manage authenticated SignalR connections and real-time communication.
 - **Data:** Provide access to application data.
 - **Middleware:** Handle cross-cutting concerns such as request tracking, error handling, logging, and administrative API-key protection.
 - **Validation:** Check incoming data and business requirements.
@@ -105,6 +113,41 @@ Public registration creates Patient accounts only. Users cannot choose an elevat
 - Enforce patient ownership checks.
 - Prevent duplicate booking of a slot within the running application.
 
+### Real-time appointment notifications
+
+ClinicBook uses **ASP.NET Core SignalR** to deliver real-time appointment updates to authenticated patients.
+
+Implemented capabilities:
+
+- Authenticated SignalR connections using JWT Bearer authentication.
+- Patient-only access to the appointment hub.
+- Automatic assignment of authenticated patients to server-managed groups.
+- Real-time notifications for appointment booking, cancellation, and status changes.
+- Structured notification payloads containing appointment information.
+- Integration with the existing appointment notification service.
+
+The following events are published:
+
+| Event | Description |
+|---|---|
+| `AppointmentBooked` | Notifies a patient when an appointment is successfully booked. |
+| `AppointmentCancelled` | Notifies a patient when an appointment is cancelled. |
+| `AppointmentStatusChanged` | Notifies a patient when an appointment's status changes. |
+
+The hub is available at:
+
+`/hubs/appointments`
+
+Patients are automatically assigned to groups using the server-side naming convention:
+
+`patient:{patientId}`
+
+The patient ID is obtained from the authenticated user's claims. Clients cannot choose another patient's group.
+
+The JWT access token is supplied through the `access_token` query parameter when establishing the SignalR connection.
+
+**Notification delivery:** Real-time notifications complement the existing email notification flow. Email delivery is currently simulated through application logging. SMS delivery is not configured.
+
 ### Security and API infrastructure
 
 - JWT Bearer authentication.
@@ -115,6 +158,9 @@ Public registration creates Patient accounts only. Users cannot choose an elevat
 - Request ID tracking through `X-Request-ID`.
 - Slow-request warnings.
 - Privacy-conscious application logging.
+- Authentication rate limiting.
+- Request body size limits.
+- Security response headers.
 - Swagger documentation with Bearer authentication support.
 
 ## 5. User Roles and Access
@@ -134,6 +180,7 @@ ClinicBook defines three application roles:
 - Doctor profiles are not yet linked to authenticated Doctor accounts.
 - Patient ownership checks are enforced for relevant appointment operations.
 - The administrative status endpoint is protected using an API key rather than an Admin JWT role.
+- The SignalR appointment hub is restricted to authenticated Patient accounts.
 
 These distinctions are important because defining a role does not automatically provide a complete account-management workflow for that role.
 
@@ -204,6 +251,12 @@ All main application endpoints use the `/api/v1` route prefix.
 | PATCH | `/api/v1/appointments/{id}/status` | Doctor, Admin |
 | DELETE | `/api/v1/appointments/{id}` | Patient, Admin |
 
+### Real-time communication
+
+| Protocol | Endpoint | Access |
+|---|---|---|
+| SignalR Hub | `/hubs/appointments` | Authenticated Patient |
+
 ### Administration
 
 | Method | Endpoint | Access |
@@ -250,6 +303,22 @@ In Swagger UI:
 6. Execute the protected endpoint.
 
 Swagger is configured with an HTTP Bearer security scheme, so the `Bearer` prefix is handled by Swagger.
+
+### SignalR authentication
+
+The appointment hub uses the same JWT authentication system.
+
+When connecting to `/hubs/appointments`, the SignalR client supplies the JWT through the `access_token` query parameter.
+
+The server:
+
+1. Extracts the token for the appointment hub endpoint.
+2. Validates the JWT.
+3. Checks that the authenticated user has the Patient role.
+4. Reads the patient ID from the authenticated user's claims.
+5. Automatically adds the connection to that patient's group.
+
+Unauthorized and unauthenticated connections are rejected.
 
 ## 9. Prerequisites
 
@@ -319,6 +388,7 @@ The configured HTTP development address is:
 Once the API is running, open:
 
 **Swagger UI:**
+
 http://localhost:5137/swagger
 
 The Swagger interface provides:
@@ -365,6 +435,23 @@ Invoke-WebRequest -Uri "http://localhost:5137/api/v1/auth/me" -Method Get
 
 A request without a valid access token should receive `401 Unauthorized`.
 
+### Real-time notification testing
+
+The SignalR implementation has been tested using authenticated WebSocket connections.
+
+Verified scenarios include:
+
+- Anonymous SignalR connections are rejected.
+- Authenticated Patient connections successfully negotiate and establish WebSocket connections.
+- Successful appointment booking produces an `AppointmentBooked` event.
+- Successful cancellation produces an `AppointmentCancelled` event.
+- Authorized appointment status updates produce an `AppointmentStatusChanged` event.
+- Patients cannot perform Doctor-only appointment status updates.
+
+All three real-time notification events were successfully verified end-to-end.
+
+See [Real-Time Appointment Notifications](docs/real-time-notifications.md) for implementation details and test results.
+
 ## 13. Current Implementation Limitations
 
 ClinicBook is an educational MVP and is not yet a production-ready clinic management system.
@@ -378,6 +465,9 @@ Current limitations include:
 - Doctor accounts and Doctor-to-user relationships are not implemented.
 - Complete doctor-owned slot management is not yet available.
 - The administrative endpoint currently uses API-key middleware.
+- Email delivery is simulated through application logging.
+- SMS delivery is not configured.
+- Real-time notifications require an active authenticated SignalR connection; offline notification storage and delivery are not implemented.
 - No frontend application is included.
 - No automated test project is currently included in the solution.
 
@@ -393,7 +483,10 @@ Potential next development stages include:
 - Doctor account provisioning and ownership enforcement.
 - Complete doctor availability management.
 - Automated unit and integration tests.
-- Appointment notifications.
+- Production email delivery and notification templates.
+- SMS notification integration.
+- Durable background notification delivery and retries.
+- Offline notification storage and delivery.
 - Online payment integration.
 - Administrative reporting.
 - Frontend integration.
@@ -407,6 +500,7 @@ Additional project documentation:
 | [Software Requirements Specification](docs/srs.md) | Functional requirements, user roles, and business rules |
 | [API Design](docs/api-design.md) | Architecture, API conventions, and design decisions |
 | [Logging Policy](docs/logging-policy.md) | Privacy-conscious logging and request tracking |
+| [Real-Time Notifications](docs/real-time-notifications.md) | SignalR hub, authentication, event payloads, and testing |
 | [OpenAPI Specification](docs/openapi.json) | Exported API specification |
 | [Postman Collection](docs/ClinicBook.postman_collection.json) | API request collection |
 
@@ -414,7 +508,7 @@ Additional project documentation:
 
 ## 16. Project Status
 
-ClinicBook is an actively developed backend project demonstrating practical ASP.NET Core Web API development, layered architecture, validation, JWT authentication, authorization, appointment business rules, middleware, and API documentation.
+ClinicBook is an actively developed backend project demonstrating practical ASP.NET Core Web API development, layered architecture, validation, JWT authentication, authorization, appointment business rules, middleware, real-time communication with SignalR, and API documentation.
 
 **Repository:** https://github.com/AddisTesfa/clinicbook-api
 
@@ -422,11 +516,12 @@ ClinicBook is an actively developed backend project demonstrating practical ASP.
 
 **Language:** C#
 
-**Project Type:** RESTful Backend API
+**Project Type:** RESTful Backend API with Real-Time Communication
 
 ---
 
 *Developed as a software engineering learning and implementation project.*
+
 ## Security Controls
 
 ClinicBook includes JWT authentication, role-based endpoint authorization, patient ownership checks, authentication rate limiting, a 1 MB Kestrel request-body limit, and security response headers.
@@ -437,9 +532,13 @@ See [SECURITY.md](SECURITY.md) for security configuration, deployment guidance, 
 
 ### Appointment notifications
 
+ClinicBook supports appointment notifications through its notification service and SignalR real-time communication.
+
 - Appointment booking, cancellation, and status changes trigger notification events.
+- SignalR delivers `AppointmentBooked`, `AppointmentCancelled`, and `AppointmentStatusChanged` events to the authenticated patient's active connections.
+- Patient-specific SignalR groups are assigned and managed by the server.
 - Email delivery is currently simulated through application logging.
 - Notification templates encode dynamic HTML content.
 - Appointment times are displayed using the East Africa Time offset.
 - SMS delivery is not yet configured because patient phone numbers and an SMS provider are not implemented.
-- Durable background delivery and retries remain future improvements.
+- Offline notification storage, durable background delivery, and retries remain future improvements.
