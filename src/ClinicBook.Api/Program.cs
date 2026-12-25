@@ -5,6 +5,7 @@ using ClinicBook.Api.Configuration;
 using ClinicBook.Api.Data;
 using ClinicBook.Api.DTOs.Common;
 using ClinicBook.Api.Middleware;
+using ClinicBook.Api.Hubs;
 using ClinicBook.Api.Models;
 using ClinicBook.Api.Services;
 using ClinicBook.Api.Storage;
@@ -139,9 +140,27 @@ builder.Services
 
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments("/hubs/appointments"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -273,8 +292,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<AppointmentHub>("/hubs/appointments");
 
 app.Run();
+
+
+
 
 
 
